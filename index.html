@@ -36,6 +36,12 @@ aside p,form label{display:block;margin:15px 0}
 aside button,aside select,input,textarea{width:100%}
 aside select{margin-top:7px}
 hr{border:0;border-top:1px solid #eee8df;margin:18px 0}
+#handoff{background:white;border:1px solid #e4dfd6;border-radius:15px;padding:18px;margin-bottom:16px;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:14px 0}
+.step{background:#f8f6f1;padding:10px 13px;border-radius:9px}
+.step.complete{background:#e7f4ed;color:#216342}
+#noteView,#receipt{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}
+#handoff textarea{margin:6px 0 12px}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:15px}
 .filters button{background:transparent;border:0;color:#62584f;padding:8px 12px}
 .filters [aria-pressed=true]{background:#392e27;color:white}
@@ -79,7 +85,20 @@ nav button{padding:12px 0}
 <div class="row heading between"><div><h1 id="title">Передача смены</h1><p id="subtitle" class="muted"></p></div>
 <button class="primary" id="create">＋ Передать задачу</button></div>
 <div class="grid">
-<section id="board" aria-label="Задачи смены"><div class="filters"></div><div id="cards" aria-live="polite"></div></section>
+<section id="board" aria-label="Задачи смены">
+<div id="handoff">
+<div class="row between"><h2>Приём и сдача смены</h2><span id="phase" role="status"></span></div>
+<div class="steps" id="steps"></div>
+<p id="noteView"></p>
+<form id="handoverForm">
+<label for="note">Итоги смены и вопросы на контроле</label>
+<textarea id="note" rows="2" maxlength="800" placeholder="Что важно учесть сменщику?" required></textarea>
+<div class="row between"><small>После сдачи список задач фиксируется.</small><button class="primary">Сдать смену</button></div>
+</form>
+<button id="review" class="primary">Принять смену</button>
+<button id="switch">Перейти к принимающему →</button>
+</div>
+<div class="filters"></div><div id="cards" aria-live="polite"></div></section>
 <section class="chat" hidden><div id="feed" role="log"></div>
 <form id="compose"><input aria-label="Сообщение" placeholder="Напишите сообщение" maxlength="1500" required autocomplete="off"><button class="primary">Отправить</button></form></section>
 <aside>
@@ -91,7 +110,12 @@ nav button{padding:12px 0}
 </div>
 <footer>Р135 · Вымышленные данные. История доступна до перезагрузки страницы.<button id="reset">Сбросить демо</button></footer>
 </main>
-<dialog aria-labelledby="modalTitle">
+<dialog id="acceptDialog" aria-labelledby="acceptTitle">
+<h2 id="acceptTitle">Приём смены</h2>
+<p id="receipt"></p>
+<div class="row between"><button id="back">Назад</button><button id="confirmShift" class="primary">Подтвердить приём смены</button></div>
+</dialog>
+<dialog id="taskDialog" aria-labelledby="modalTitle">
 <form id="taskForm">
 <h2 id="modalTitle">Передать задачу</h2>
 <p class="muted">А. Орлов → Е. Белова · Главные диспетчеры ЦУП</p>
@@ -112,9 +136,10 @@ const stamp = (offset=0) => new Date(Date.now()-offset*60000).toLocaleString('ru
 const tick = () => $('#clock').textContent = stamp()+' МСК';
 tick();
 setInterval(tick,1000);
-let role=0, tab=0, filter=-1, tasks, chats;
+let role=0, tab=0, filter=-1, tasks, chats, shift;
 const drafts=['','',''];
 function seed(){
+  shift={};
   tasks=[
     {name:'Передача поездов по междорожному стыку',context:'На восточном направлении передано 18 поездов при плане 22. Данные смежных дорог расходятся на один поезд.',next:'Сверить сводки обеих дорог и уточнить прогноз до конца смены.',high:true,log:[stamp(8)]},
     {name:'Подвод грузовых поездов к портам',context:'На южном направлении снизился темп выгрузки. Ожидается обновлённый прогноз приёма.',next:'Сопоставить прогноз приёма с планом подвода и сообщить об отклонениях в канал ЦУП.',log:[stamp(12)]}
@@ -186,6 +211,52 @@ function drawChat(){
   }
   feed.scrollTop=feed.scrollHeight;
 }
+function drawShift(){
+  const stage=shift.accepted?2:shift.sent?1:0;
+  $('#phase').className='tag s'+stage;
+  $('#phase').textContent=['Подготовка','Ожидает приёма','Смена принята'][stage];
+  $('#steps').replaceChildren();
+  [shift.sent,shift.accepted].forEach((time,i)=>{
+    const step=add($('#steps'),'div','','step'+(time?' complete':''));
+    add(step,'strong',(time?'✓ ':'')+(i?'Приём · ':'Сдача · ')+names[i]);
+    add(step,'div',time?time+' МСК':i?'Ожидает подтверждения':'Подготовка сводки','muted');
+  });
+  $('#handoverForm').hidden=!!(stage||role);
+  $('#review').hidden=stage!==1||!role;
+  $('#switch').hidden=stage!==1||!!role;
+  $('#noteView').hidden=!stage&&!role;
+  $('#noteView').textContent=stage?shift.note+'\n'+shift.summary:'А. Орлов ещё не сдал смену.';
+  $('#create').hidden=!!(tab||role||stage);
+  if(!tab && stage) $('#hint').textContent=stage===2?'Смена принята. Время сдачи и приёма включено в сводку.':role?'Проверьте итоги и задачи перед подтверждением.':'Смена сдана. Подтверждение доступно Е. Беловой.';
+}
+$('#handoverForm').onsubmit=e=>{
+  e.preventDefault();
+  if(role||shift.sent) return;
+  const note=$('#note').value.trim();
+  if(!note){$('#note').value='';$('#note').reportValidity();return}
+  const open=tasks.filter(t=>t.log.length<3);
+  shift={sent:stamp(),note,summary:'На момент сдачи · открыто '+open.length+' из '+tasks.length+', высокий приоритет у '+open.filter(t=>t.high).length};
+  filter=-1;
+  render();
+};
+$('#switch').onclick=()=>{
+  $('#person').selectedIndex=1;
+  $('#person').dispatchEvent(new Event('change'));
+};
+$('#review').onclick=()=>{
+  const open=tasks.filter(t=>t.log.length<3);
+  $('#receipt').textContent=[shift.note,'Открытые задачи · '+open.length,...open.map(t=>'• '+t.name+' — '+t.next),'Все задачи, ожидающие приёма, перейдут в работу.'].join('\n\n');
+  $('#acceptDialog').showModal();
+};
+$('#back').onclick=()=>$('#acceptDialog').close();
+$('#confirmShift').onclick=()=>{
+  if(!role||!shift.sent||shift.accepted) return;
+  shift.accepted=stamp();
+  for(const t of tasks) if(t.log.length===1) t.log.push(shift.accepted);
+  $('#acceptDialog').close();
+  filter=-1;
+  render();
+};
 function render(){
   document.querySelectorAll('nav button').forEach((b,i)=>{
     b.setAttribute('aria-pressed',tab===i);
@@ -193,7 +264,7 @@ function render(){
   });
   $('#subtitle').textContent=['Главные диспетчеры ЦУП · '+names.join(' → '),'Общая переписка главных диспетчеров ЦУП','Собеседник · '+names[1-role]][tab];
   $('#hint').textContent=tab?'Для ответа от имени сменщика выберите его в списке.':role?'Подтвердите приём каждой задачи. После выполнения отметьте её завершённой.':'Передайте задачу и выберите Е. Белову в списке, чтобы подтвердить приём.';
-  $('#create').hidden=!!(tab||role);
+  drawShift();
   $('#board').hidden=$('#summary').hidden=!!tab;
   $('.chat').hidden=!tab;
   if(tab) drawChat(); else drawBoard();
@@ -219,11 +290,11 @@ $('#compose').onsubmit=e=>{
   drawChat();
   input.focus();
 };
-$('#create').onclick=()=>$('dialog').showModal();
-$('#cancel').onclick=()=>$('dialog').close();
+$('#create').onclick=()=>$('#taskDialog').showModal();
+$('#cancel').onclick=()=>$('#taskDialog').close();
 $('#taskForm').onsubmit=e=>{
   e.preventDefault();
-  if(role) return;
+  if(role||shift.sent) return;
   const fields=[$('#subject'),$('#context'),$('#next')];
   for(const f of fields){
     if(!f.value.trim()){f.value='';f.reportValidity();return}
@@ -232,11 +303,14 @@ $('#taskForm').onsubmit=e=>{
   tasks.unshift({name,context,next,high:$('#urgent').checked,log:[stamp()]});
   filter=-1;
   e.target.reset();
-  $('dialog').close();
+  $('#taskDialog').close();
   drawBoard();
 };
 $('#save').onclick=()=>{
-  const text=['Шифр-связь · Учебная сводка ЦУП · '+stamp()+' МСК',names.join(' → '),...tasks.map((t,i)=>[
+  const text=['Шифр-связь · Учебная сводка ЦУП · '+stamp()+' МСК',
+    'Сдал · '+names[0]+' · '+(shift.sent?shift.sent+' МСК':'ожидается'),
+    'Приняла · '+names[1]+' · '+(shift.accepted?shift.accepted+' МСК':'ожидается'),
+    shift.note||'',shift.summary||'',...tasks.map((t,i)=>[
     '№ '+(tasks.length-i)+' · '+t.name,badges[t.log.length-1],t.high?'Высокий приоритет':'Обычный приоритет',t.context,'Ближайшее действие — '+t.next,...t.log.map(historyLine)
   ].join('\r\n'))].join('\r\n\r\n');
   const a=document.createElement('a');
