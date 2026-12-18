@@ -68,10 +68,37 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await page.innerText('#phase'),'Подготовка');
    await count(2);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await button('Канал ЦУП');
+   await click('#signal');
+   await page.selectOption('#severity',{index:2});
+   await page.fill('#area','Стык');
+   await page.fill('#detail','Уточнить прогноз');
+   await click('#incidentForm .primary');
+   await page.fill('#lookup','Уточнить прогноз');
+   assert.equal(await page.locator('.message').count(),1);
+   await page.reload();
+   assert((await page.innerText('#feed')).includes('Уточнить прогноз'));
+   await click('#account');
+   await click('#exit');
+   await page.reload();
+   assert(await page.isHidden('main'));
+   await click('#outgoing');
+   await page.fill('#lookup','Уточнить прогноз');
+   if(process.env.REVIEW) await page.screenshot({path:path.join(process.env.REVIEW,'chat'+width+'.png')});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await button('В задачу');
+   await page.fill('#next','Получить данные');
+   await click('#taskForm .primary');
+   await count(3);
+   await click('#preview');
+   assert((await page.innerText('#reportText')).includes('Критический приоритет'));
+   await click('#closeReport');
+   await click('#reset');
+   await page.reload();
+   await count(2);
    assert.deepEqual(errors,[]);
    console.log(width,'OK');
    await page.close();
   }
  }finally{await browser.close()}
 })();
-

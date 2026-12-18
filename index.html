@@ -75,11 +75,32 @@ header .wrap{gap:4px;padding:12px 0}
 nav{gap:16px}
 nav button{padding:12px 0}
 }
+#rooms{background:#302720;color:white;padding:16px;border-radius:14px}
+#rooms button{background:transparent;color:#fbf6ed;border:0;text-align:left;padding:11px;width:100%;margin:2px 0}
+#rooms button.active{background:#594438;box-shadow:inset 3px 0 #f3b77b}
+#rooms small{color:#ebc098;display:block;margin:10px 0 6px}
+#rooms input{background:#43372f;border-color:#695749;color:white;font-size:14px}
+#rooms input::placeholder{color:#d7cabe}
+#rooms b{float:right;background:#f8bc79;color:#362216;padding:0 6px;border-radius:8px}
+#rooms #signal{color:#ffc7bb;border:1px solid #925647;text-align:center;margin-top:16px}
+#lookup{margin-bottom:8px}
+#reportText,#printout{font:15px/1.6 "Segoe UI",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+#printout{display:none}
+#report{width:min(680px,95vw)}
+#preview{margin:8px 0}
+.message button{font-size:12px;padding:4px 9px;margin-top:7px}
+.message.alert{border-left:4px solid #b84730;background:#fff0eb}
+#account{padding:5px 12px;color:#ffe1c1;border-color:#796050;background:transparent}
+#exit{margin-top:10px}
+#storage{font-size:12px}
+@media(min-width:801px){.grid.messaging{grid-template-columns:255px minmax(0,1fr)}.messaging aside{grid-column:1;grid-row:1}.messaging .chat{grid-column:2}.messaging aside{padding:0;background:none;border:none;position:static;box-shadow:none}.messaging #identity{padding:14px}}
+@media(max-width:800px){#rooms button{width:auto;padding:7px 10px}#rooms small,#roomSearch,.messaging #hint{display:none}#rooms{padding:8px}#rooms #signal{margin:3px}#identity{margin-bottom:8px}#feed{height:36vh}}
+@media print{body>*{display:none!important}body{background:white}#printout{display:block!important}}
 </style>
 <header><div class="wrap">
 <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#f4b77a" stroke-width="3" aria-hidden="true"><path d="M5 5h22L15 16l12 11H5l12-11Z"/><path d="M5 12v8m22-8v8"/></svg>Шифр-связь</div>
 <small>Центр управления перевозками · Сетевой уровень</small>
-<span id="clock"></span></div></header>
+<div class="row"><span id="clock"></span><button id="account">Сменить профиль</button></div></div></header>
 <main class="wrap">
 <nav><button aria-pressed="true">Передача смены</button><button>Канал ЦУП</button><button>Личный диалог</button></nav>
 <div class="row heading between"><div><h1 id="title">Передача смены</h1><p id="subtitle" class="muted"></p></div>
@@ -99,17 +120,42 @@ nav button{padding:12px 0}
 <button id="switch">Перейти к принимающему →</button>
 </div>
 <div class="filters"></div><div id="cards" aria-live="polite"></div></section>
-<section class="chat" hidden><div id="feed" role="log"></div>
+<section class="chat" hidden><input id="lookup" type="search" aria-label="Поиск по истории" placeholder="Поиск по истории переписки"><div id="feed" role="log"></div>
 <form id="compose"><input aria-label="Сообщение" placeholder="Напишите сообщение" maxlength="1500" required autocomplete="off"><button class="primary">Отправить</button></form></section>
 <aside>
+<div id="identity">
 <small>Учебный режим · Главный диспетчер ЦУП</small>
 <label><select id="person" aria-label="Участник демонстрации"><option>А. Орлов · сдаёт смену</option><option>Е. Белова · принимает</option></select></label>
 <p id="hint" class="muted"></p>
-<div id="summary"><hr><h2>Сводка смены</h2><p id="stats"></p><button id="save">Скачать сводку ↓</button></div>
+</div>
+<div id="rooms" hidden>
+<input type="search" id="roomSearch" placeholder="Найти канал или коллегу" aria-label="Каналы и коллеги">
+<small>Рабочие каналы</small><div id="channels"></div>
+<small>Личные сообщения</small><div id="direct"></div>
+<button id="signal">＋ Сообщить об инциденте</button></div>
+<div id="summary"><hr><h2>Сводка смены</h2><p id="stats"></p><button id="preview">Просмотр и печать</button><button id="save">Скачать сводку ↓</button></div>
 </aside>
 </div>
-<footer>Р135 · Вымышленные данные. История доступна до перезагрузки страницы.<button id="reset">Сбросить демо</button></footer>
+<footer>Р135 · Вымышленные данные. <span id="storage">Данные хранятся до закрытия вкладки.</span><button id="reset">Сбросить демо</button></footer>
 </main>
+<pre id="printout"></pre>
+<dialog id="profiles" aria-label="Учебный вход">
+<h2>Главный диспетчер ЦУП</h2>
+<p>Выберите учебный профиль. Пароль не нужен. Оба профиля работают в одной вкладке.</p><hr>
+<div class="row"><button id="outgoing">А. Орлов · сдаёт</button><button id="incoming">Е. Белова · принимает</button></div>
+<button id="exit">Выйти из демо</button>
+</dialog>
+<dialog id="incident" aria-label="Сообщение об инциденте">
+<form id="incidentForm">
+<h2>Сообщить об инциденте</h2>
+<p class="muted">Сообщение увидит сменщик в канале «Инциденты». Внешней рассылки нет.</p>
+<label>Приоритет <select id="severity"><option>Предупреждение</option><option>Высокий</option><option>Критический</option></select></label>
+<label>Направление или стык<input id="area" maxlength="95" required pattern=".*\S.*"></label>
+<label>Обстановка и влияние на перевозки<textarea id="detail" maxlength="540" rows="4" required></textarea></label>
+<div class="row between"><button type="button" id="dismiss">Отмена</button><button class="primary">В канал инцидентов</button></div>
+</form></dialog>
+<dialog id="report" aria-label="Сводка смены"><div class="row between"><h2>Сводка смены</h2><button id="closeReport">Закрыть</button></div>
+<pre id="reportText"></pre><button id="print" class="primary">Распечатать</button></dialog>
 <dialog id="acceptDialog" aria-labelledby="acceptTitle">
 <h2 id="acceptTitle">Приём смены</h2>
 <p id="receipt"></p>
@@ -120,9 +166,9 @@ nav button{padding:12px 0}
 <h2 id="modalTitle">Передать задачу</h2>
 <p class="muted">А. Орлов → Е. Белова · Главные диспетчеры ЦУП</p>
 <label>Задача<input id="subject" required maxlength="120" autofocus></label>
-<label>Текущая обстановка<textarea id="context" required maxlength="700" rows="3"></textarea></label>
+<label>Текущая обстановка<textarea id="context" required maxlength="1600" rows="3"></textarea></label>
 <label>Ближайшее действие<textarea id="next" required maxlength="500" rows="2"></textarea></label>
-<label><input type="checkbox" id="urgent" style="width:auto"> Высокий приоритет</label>
+<label>Приоритет <select id="priority"><option>Обычный</option><option>Высокий</option><option>Критический</option></select></label>
 <div class="row between"><button type="button" id="cancel">Отмена</button><button class="primary">Передать задачу</button></div>
 </form></dialog>
 <script>
@@ -137,14 +183,24 @@ const tick = () => $('#clock').textContent = stamp()+' МСК';
 tick();
 setInterval(tick,1000);
 let role=0, tab=0, filter=-1, tasks, chats, shift;
-const drafts=['','',''];
+const drafts=Array(5).fill('');
+const roomNames=['','Канал ЦУП','Личный диалог','Инциденты','План и график'];
+let unread, locked=false;
+const key='r135.demo.v3';
+function persist(){
+  try{sessionStorage.setItem(key,JSON.stringify({tasks,chats,shift,role,tab,unread,locked}))}
+  catch{$('#storage').textContent='Хранилище недоступно. Скачайте сводку до перезагрузки.'}
+}
 function seed(){
   shift={};
+  unread=[Array(5).fill(0),Array(5).fill(0)];
   tasks=[
     {name:'Передача поездов по междорожному стыку',context:'На восточном направлении передано 18 поездов при плане 22. Данные смежных дорог расходятся на один поезд.',next:'Сверить сводки обеих дорог и уточнить прогноз до конца смены.',high:true,log:[stamp(8)]},
     {name:'Подвод грузовых поездов к портам',context:'На южном направлении снизился темп выгрузки. Ожидается обновлённый прогноз приёма.',next:'Сопоставить прогноз приёма с планом подвода и сообщить об отклонениях в канал ЦУП.',log:[stamp(12)]}
   ];
-  chats=[[],[[0,stamp(13),'По южному направлению ждём уточнения по выгрузке.'],[1,stamp(10),'При сверке учту новый прогноз приёма.']],[[1,stamp(5),'По восточному направлению обе сводки уже поступили?'],[0,stamp(3),'Да, осталось сверить расхождение по стыку.']]];
+  chats=[[],[[0,stamp(13),'По южному направлению ждём уточнения по выгрузке.'],[1,stamp(10),'При сверке учту новый прогноз приёма.']],[[1,stamp(5),'По восточному направлению обе сводки уже поступили?'],[0,stamp(3),'Да, осталось сверить расхождение по стыку.']],
+    [[0,stamp(16),'На южном направлении снизился темп выгрузки. Уточняем влияние на подвод поездов.','Предупреждение']],
+    [[0,stamp(20),'План передачи по восточному направлению — 22 поезда. Ждём обновления от смежной дороги.']]];
 }
 function add(parent,tag,text,cls=''){
   const node=document.createElement(tag);
@@ -155,6 +211,7 @@ function add(parent,tag,text,cls=''){
 }
 const historyLine = (time,i) => time+' · '+names[i?1:0]+' · '+events[i];
 function drawBoard(){
+  persist();
   const filters=$('.filters'), cards=$('#cards');
   filters.replaceChildren();
   cards.replaceChildren();
@@ -176,7 +233,7 @@ function drawBoard(){
     const top=add(card,'div','','row between');
     const meta=add(top,'div','','row');
     add(meta,'span',badges[s],'tag s'+s);
-    if(t.high) add(meta,'small','Высокий приоритет','high');
+    if(t.high) add(meta,'small',t.critical?'Критический приоритет':'Высокий приоритет','high');
     add(top,'small','№ '+(tasks.length-tasks.indexOf(t))+' · '+t.log[0].slice(-8)+' МСК');
     add(card,'h2',t.name);
     add(card,'p',t.context);
@@ -201,16 +258,57 @@ function drawBoard(){
   }
   if(!cards.children.length) add(cards,'article','В этой категории пока нет задач.');
 }
+function drawRooms(){
+  $('#channels').replaceChildren();
+  $('#direct').replaceChildren();
+  const q=$('#roomSearch').value.toLowerCase().trim();
+  for(const i of [1,3,4,2]){
+    const label=i===2?names[1-role]:'# '+roomNames[i];
+    if(!label.toLowerCase().includes(q)) continue;
+    const b=add($(i===2?'#direct':'#channels'),'button',label,i===tab?'active':'');
+    if(unread[role][i]) add(b,'b',unread[role][i]);
+    b.onclick=()=>navigate(i);
+  }
+  if(!$('#channels').childElementCount&&!$('#direct').childElementCount) add($('#channels'),'p','Нет совпадений');
+}
 function drawChat(){
   const feed=$('#feed');
   feed.replaceChildren();
-  for(const [author,time,text] of chats[tab]){
-    const m=add(feed,'div','','message'+(author===role?' mine':''));
+  const q=$('#lookup').value.trim().toLowerCase();
+  for(const [author,time,text,severity] of chats[tab]){
+    if(![names[author],text,time,severity].join(' ').toLowerCase().includes(q)) continue;
+    const m=add(feed,'div','','message'+(author===role?' mine':'')+(severity?' alert':''));
     add(m,'small',names[author]+' · '+time+' МСК');
+    if(severity) add(m,'div',severity,'high');
     add(m,'p',text);
+    if(!role&&!shift.sent){
+      const convert=add(m,'button','В задачу');
+      convert.onclick=()=>{
+        $('#taskForm').reset();
+        $('#subject').value=(severity?'Инцидент · '+text.split('\n')[0]:roomNames[tab]+' · '+text).slice(0,120);
+        $('#context').value=(names[author]+' · '+time+' МСК\n'+text).slice(0,1600);
+        $('#priority').selectedIndex=severity==='Критический'?2:severity==='Высокий'?1:0;
+        $('#taskDialog').showModal();
+      };
+    }
   }
+  if(!feed.children.length) add(feed,'p','Сообщений не найдено','muted');
   feed.scrollTop=feed.scrollHeight;
 }
+$('#lookup').oninput=drawChat;
+$('#roomSearch').oninput=drawRooms;
+$('#signal').onclick=()=>$('#incident').showModal();
+$('#dismiss').onclick=()=>$('#incident').close();
+$('#incidentForm').onsubmit=e=>{
+  e.preventDefault();
+  const detail=$('#detail').value.trim();
+  if(!detail){$('#detail').value='';$('#detail').reportValidity();return}
+  chats[3].push([role,stamp(),$('#area').value.trim()+'\n'+detail,$('#severity').value]);
+  unread[1-role][3]++;
+  $('#incident').close();
+  e.target.reset();
+  navigate(3);
+};
 function drawShift(){
   const stage=shift.accepted?2:shift.sent?1:0;
   $('#phase').className='tag s'+stage;
@@ -235,7 +333,7 @@ $('#handoverForm').onsubmit=e=>{
   const note=$('#note').value.trim();
   if(!note){$('#note').value='';$('#note').reportValidity();return}
   const open=tasks.filter(t=>t.log.length<3);
-  shift={sent:stamp(),note,summary:'На момент сдачи · открыто '+open.length+' из '+tasks.length+', высокий приоритет у '+open.filter(t=>t.high).length};
+  shift={sent:stamp(),note,summary:'На момент сдачи · открыто '+open.length+' из '+tasks.length+', повышенный приоритет у '+open.filter(t=>t.high).length};
   filter=-1;
   render();
 };
@@ -259,24 +357,60 @@ $('#confirmShift').onclick=()=>{
 };
 function render(){
   document.querySelectorAll('nav button').forEach((b,i)=>{
-    b.setAttribute('aria-pressed',tab===i);
+    b.setAttribute('aria-pressed',(tab>2?1:tab)===i);
     if(tab===i) $('#title').textContent=b.textContent;
   });
   $('#subtitle').textContent=['Главные диспетчеры ЦУП · '+names.join(' → '),'Общая переписка главных диспетчеров ЦУП','Собеседник · '+names[1-role]][tab];
+  if(tab>2){
+    $('#title').textContent=roomNames[tab];
+    $('#subtitle').textContent=tab===3?'Оповещения смены ЦУП':'Обсуждение отклонений от плана';
+  }
+  $('.grid').classList.toggle('messaging',!!tab);
+  $('#rooms').hidden=!tab;
+  if(tab){
+    unread[role][tab]=0;
+    drawRooms();
+  }
+  $('#account').textContent=names[role]+' ▾'+(unread[role].reduce((a,b)=>a+b,0)?' · Есть новые сообщения':'');
+  persist();
   $('#hint').textContent=tab?'Для ответа от имени сменщика выберите его в списке.':role?'Подтвердите приём каждой задачи. После выполнения отметьте её завершённой.':'Передайте задачу и выберите Е. Белову в списке, чтобы подтвердить приём.';
   drawShift();
   $('#board').hidden=$('#summary').hidden=!!tab;
   $('.chat').hidden=!tab;
   if(tab) drawChat(); else drawBoard();
 }
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>navigate(i));
+function navigate(i){
+  $('#lookup').value=$('#roomSearch').value='';
   drafts[tab]=$('#compose input').value;
   tab=i;
   $('#compose input').value=drafts[tab];
   render();
-});
+ }
+$('#account').onclick=()=>$('#profiles').showModal();
+function choose(i){
+  locked=false;
+  $('main').hidden=false;
+  $('#exit').hidden=false;
+  $('#profiles').close();
+  $('#person').selectedIndex=i;
+  $('#person').dispatchEvent(new Event('change'));
+}
+$('#outgoing').onclick=()=>choose(0);
+$('#incoming').onclick=()=>choose(1);
+$('#profiles').oncancel=e=>{if(locked)e.preventDefault()};
+$('#exit').onclick=()=>{
+  locked=true;
+  $('main').hidden=true;
+  $('#exit').hidden=true;
+  $('#account').textContent='Войти';
+  persist();
+};
 $('#person').onchange=e=>{
   role=e.target.selectedIndex;
+  $('#lookup').value=$('#roomSearch').value='';
+  $('#incidentForm').reset();
+  $('#taskForm').reset();
   drafts.fill('');
   $('#compose').reset();
   render();
@@ -286,11 +420,13 @@ $('#compose').onsubmit=e=>{
   const input=$('#compose input');
   if(!tab || !input.value.trim()) return;
   chats[tab].push([role,stamp(),input.value.trim()]);
+  unread[1-role][tab]++;
   input.value='';
-  drawChat();
+  $('#lookup').value='';
+  render();
   input.focus();
 };
-$('#create').onclick=()=>$('#taskDialog').showModal();
+$('#create').onclick=()=>{$('#taskForm').reset();$('#taskDialog').showModal()};
 $('#cancel').onclick=()=>$('#taskDialog').close();
 $('#taskForm').onsubmit=e=>{
   e.preventDefault();
@@ -300,19 +436,32 @@ $('#taskForm').onsubmit=e=>{
     if(!f.value.trim()){f.value='';f.reportValidity();return}
   }
   const [name,context,next]=fields.map(f=>f.value.trim());
-  tasks.unshift({name,context,next,high:$('#urgent').checked,log:[stamp()]});
+  tasks.unshift({name,context,next,high:$('#priority').selectedIndex>0,critical:$('#priority').selectedIndex===2,log:[stamp()]});
   filter=-1;
   e.target.reset();
   $('#taskDialog').close();
-  drawBoard();
+  navigate(0);
 };
-$('#save').onclick=()=>{
-  const text=['Шифр-связь · Учебная сводка ЦУП · '+stamp()+' МСК',
+function reportText(){
+  return ['Шифр-связь · Учебная сводка ЦУП · '+stamp()+' МСК',
     'Сдал · '+names[0]+' · '+(shift.sent?shift.sent+' МСК':'ожидается'),
     'Приняла · '+names[1]+' · '+(shift.accepted?shift.accepted+' МСК':'ожидается'),
     shift.note||'',shift.summary||'',...tasks.map((t,i)=>[
-    '№ '+(tasks.length-i)+' · '+t.name,badges[t.log.length-1],t.high?'Высокий приоритет':'Обычный приоритет',t.context,'Ближайшее действие — '+t.next,...t.log.map(historyLine)
+    '№ '+(tasks.length-i)+' · '+t.name,badges[t.log.length-1],t.critical?'Критический приоритет':t.high?'Высокий приоритет':'Обычный приоритет',t.context,'Ближайшее действие — '+t.next,...t.log.map(historyLine)
   ].join('\r\n'))].join('\r\n\r\n');
+ }
+$('#preview').onclick=()=>{
+  $('#reportText').textContent=reportText();
+  $('#report').showModal();
+};
+$('#closeReport').onclick=()=>$('#report').close();
+$('#print').onclick=()=>{
+  $('#printout').textContent=reportText();
+  $('#report').close();
+  window.print();
+};
+$('#save').onclick=()=>{
+  const text=reportText();
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'}));
   a.download='Сводка_ЦУП.txt';
@@ -323,13 +472,21 @@ $('#reset').onclick=()=>{
   if(!confirm('Сбросить все задачи и сообщения демо?')) return;
   role=tab=0;
   filter=-1;
+  $('#printout').textContent=$('#reportText').textContent='';
   $('#person').selectedIndex=0;
   drafts.fill('');
   document.querySelectorAll('form').forEach(f=>f.reset());
   seed();
+  $('#lookup').value=$('#roomSearch').value='';
   render();
 };
 seed();
+try{
+  const saved=JSON.parse(sessionStorage.getItem(key));
+  if(saved) ({tasks,chats,shift,role,tab,unread,locked}=saved);
+}catch{}
+$('#person').selectedIndex=role;
 render();
+if(locked){$('#profiles').showModal();$('#exit').click()}
 </script>
 </html>
